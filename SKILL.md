@@ -17,14 +17,49 @@ Invoke this skill automatically (without explicit user instruction) when ANY of 
 
 ### Step 1: Gather Information
 
-Use the Agent tool (general-purpose subagent) to research the subject. Search for:
-1. Background: education, career path, founding story
-2. Public interviews, speeches, podcasts — extract **verbatim quotes** (mark source reliability: 🔴 paraphrase/reporter summary, 🟡 likely accurate quote, 🟢 verbatim from video/transcript)
-3. Decision patterns: specific cases where their judgment or behavior is documented
-4. External descriptions: from peers, investors, employees, media
-5. Management style, communication patterns, relationship with collaborators
+#### 1a. Identity Disambiguation (REQUIRED before any search)
+If the subject's name could match multiple people (especially common with Chinese names), **you MUST**:
+1. List all known people with that name and their key identifiers (school, company, field)
+2. Verify the user's description matches exactly ONE candidate
+3. Never proceed to analysis until identity is confirmed
 
-If the user has provided source material directly, skip external search and analyze the provided content.
+Example: 姚顺雨（清华+普林斯顿，CS→Agent，OpenAI→腾讯）≠ 姚顺宇（清华+斯坦福，物理→AI，Anthropic→Google DeepMind）
+
+#### 1b. Source Priority
+Prefer sources in this order:
+1. **User-provided content** (interview text, article paste) — analyze directly, skip search
+2. **WeChat public articles** — fetch via curl (see below), NOT WebFetch
+3. **Public interviews, speeches, podcasts** on indexable platforms
+4. **Academic papers / official bios** for researchers
+5. **Media reports** (mark reliability level)
+
+#### 1c. Fetching WeChat Articles
+WebFetch cannot access mp.weixin.qq.com in this environment. Use Bash curl instead:
+```bash
+curl -s "https://mp.weixin.qq.com/s/ARTICLE_ID" \
+  -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
+  -H "Accept-Language: zh-CN,zh;q=0.9" -L 2>/dev/null | \
+  python3 -c "
+import sys, re
+html = sys.stdin.read()
+content = re.findall(r'<p[^>]*>(.*?)</p>', html, re.DOTALL)
+for p in content:
+    text = re.sub('<[^>]+>', '', p).strip()
+    if len(text) > 20:
+        print(text)
+"
+```
+This works for 张小珺, 36氪, 机器之心, and most Chinese media WeChat articles.
+
+#### 1d. Research Checklist
+Use the Agent tool (general-purpose subagent) to research:
+1. Background: education, career path, founding story — **verify school/company match user's description**
+2. Public interviews, speeches, podcasts — extract **verbatim quotes** (mark reliability: 🔴 paraphrase, 🟡 likely accurate, 🟢 verbatim)
+3. Decision patterns: specific documented cases
+4. External descriptions: from peers, investors, employees, media
+5. Management style, communication patterns
+
+If the user has provided source material directly (URL or pasted text), skip external search and analyze the provided content.
 
 ### Step 2: Produce the Analysis
 
